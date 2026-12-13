@@ -696,13 +696,38 @@ body {
   margin: 10px 0 5px;
 }
 
-.modal-form input[type="password"] {
+.modal-form input[type="password"],
+.modal-form input[type="text"] {
   width: 100%;
   padding: 9px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
   color: var(--ink);
+}
+
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.mode-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-btn.active {
+  border-color: var(--primary);
+  background: rgba(79, 70, 229, 0.12);
+  color: var(--primary);
 }
 
 .file-drop {

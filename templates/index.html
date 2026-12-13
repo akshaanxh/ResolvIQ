@@ -97,6 +97,8 @@
           <p>Grounded answers from private enterprise runbooks with live vendor search fallback</p>
         </div>
         <div class="desk-controls">
+          <span id="activeKbBadge" class="mono-chip" title="Active Pinecone Knowledge Base">KB: MAIN (ResolvIQ Docs)</span>
+          <button id="resetKbBtn" class="btn-ghost hidden" type="button">Use Main KB</button>
           <button id="toggleGuideBtn" class="btn-ghost" type="button">Hide Guide</button>
           <button id="clearChatBtn" class="btn-ghost" type="button">Clear Chat</button>
           <button id="themeToggle" class="btn-icon" type="button" title="Toggle Light / Dark Mode">🌙</button>
@@ -153,9 +155,9 @@
       <section class="composer-dock">
         <div class="chips-row">
           <span class="chips-label">TRY:</span>
+          <button class="example-chip" type="button">How does ResolvIQ's 6-node architecture work?</button>
           <button class="example-chip" type="button">How do I configure the Corporate Secure VPN?</button>
           <button class="example-chip" type="button">What is our corporate password reset &amp; MFA policy?</button>
-          <button class="example-chip" type="button">Lost or stolen company laptop protocol</button>
           <button class="example-chip" type="button">Latest Microsoft Teams outage status</button>
         </div>
         <form id="chatForm" class="composer-form">
@@ -211,8 +213,21 @@
       </div>
 
       <div class="modal-form">
-        <label class="field-label" for="adminKey">Admin Key (ADMIN_API_KEY)</label>
-        <input id="adminKey" type="password" placeholder="Enter your ADMIN_API_KEY" />
+        <label class="field-label">Knowledge Base Target</label>
+        <div class="mode-switch">
+          <button id="modeSandboxBtn" class="mode-btn active" type="button">Visitor Sandbox (No Admin Key)</button>
+          <button id="modeAdminBtn" class="mode-btn" type="button">Main KB (Admin Key)</button>
+        </div>
+
+        <div id="sandboxKeyGroup">
+          <label class="field-label" for="sandboxKey">Your Sandbox Workspace Key</label>
+          <input id="sandboxKey" type="text" placeholder="e.g. my-test-docs (auto-generated if blank)" />
+        </div>
+
+        <div id="adminKeyGroup" class="hidden">
+          <label class="field-label" for="adminKey">Main Admin Key (ADMIN_API_KEY)</label>
+          <input id="adminKey" type="password" placeholder="Enter your ADMIN_API_KEY" />
+        </div>
 
         <label class="field-label" for="fileInput">Select Document (.pdf, .txt, .md, .docx)</label>
         <div class="file-drop">

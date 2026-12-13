@@ -10,6 +10,30 @@ const traceContainer = document.getElementById('trace');
 const traceCount = document.getElementById('traceCount');
 const sourceUsedEl = document.getElementById('sourceUsed');
 const sendBtn = document.getElementById('sendBtn');
+const activeKbBadge = document.getElementById('activeKbBadge');
+const resetKbBtn = document.getElementById('resetKbBtn');
+
+let activeNamespace = localStorage.getItem('resolviq_namespace') || '';
+
+function updateActiveKbUi() {
+  if (!activeKbBadge || !resetKbBtn) return;
+  if (activeNamespace) {
+    activeKbBadge.textContent = `KB: ${activeNamespace}`;
+    resetKbBtn.classList.remove('hidden');
+  } else {
+    activeKbBadge.textContent = 'KB: MAIN (ResolvIQ Docs)';
+    resetKbBtn.classList.add('hidden');
+  }
+}
+updateActiveKbUi();
+
+if (resetKbBtn) {
+  resetKbBtn.addEventListener('click', () => {
+    activeNamespace = '';
+    localStorage.removeItem('resolviq_namespace');
+    updateActiveKbUi();
+  });
+}
 
 // Theme Toggle
 const themeToggle = document.getElementById('themeToggle');
@@ -192,7 +216,10 @@ async function askAgent(query) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: userQuestion })
+      body: JSON.stringify({
+        question: userQuestion,
+        namespace: activeNamespace || null
+      })
     });
 
     const data = await parseJsonSafe(res);
@@ -242,6 +269,29 @@ const ingestProgressWrap = document.getElementById('ingestProgressWrap');
 const ingestStage = document.getElementById('ingestStage');
 const ingestEta = document.getElementById('ingestEta');
 const ingestBarFill = document.getElementById('ingestBarFill');
+const modeSandboxBtn = document.getElementById('modeSandboxBtn');
+const modeAdminBtn = document.getElementById('modeAdminBtn');
+const sandboxKeyGroup = document.getElementById('sandboxKeyGroup');
+const adminKeyGroup = document.getElementById('adminKeyGroup');
+
+let ingestMode = 'sandbox';
+
+if (modeSandboxBtn && modeAdminBtn) {
+  modeSandboxBtn.addEventListener('click', () => {
+    ingestMode = 'sandbox';
+    modeSandboxBtn.classList.add('active');
+    modeAdminBtn.classList.remove('active');
+    sandboxKeyGroup.classList.remove('hidden');
+    adminKeyGroup.classList.add('hidden');
+  });
+  modeAdminBtn.addEventListener('click', () => {
+    ingestMode = 'admin';
+    modeAdminBtn.classList.add('active');
+    modeSandboxBtn.classList.remove('active');
+    adminKeyGroup.classList.remove('hidden');
+    sandboxKeyGroup.classList.add('hidden');
+  });
+}
 
 openModalBtn.addEventListener('click', () => modal.classList.remove('hidden'));
 closeModalBtn.addEventListener('click', () => {
@@ -254,8 +304,10 @@ closeModalBtn.addEventListener('click', () => {
 uploadBtn.addEventListener('click', async () => {
   const fileInput = document.getElementById('fileInput');
   const adminKeyInput = document.getElementById('adminKey');
+  const sandboxKeyInput = document.getElementById('sandboxKey');
   const file = fileInput.files[0];
-  const adminKey = adminKeyInput.value.trim();
+  const adminKey = adminKeyInput ? adminKeyInput.value.trim() : '';
+  const sandboxKey = sandboxKeyInput ? sandboxKeyInput.value.trim() : '';
 
   if (!file) {
     uploadStatus.textContent = 'Please choose a document first.';
@@ -263,8 +315,8 @@ uploadBtn.addEventListener('click', async () => {
     return;
   }
 
-  if (!adminKey) {
-    uploadStatus.textContent = 'Admin key is required to ingest documents.';
+  if (ingestMode === 'admin' && !adminKey) {
+    uploadStatus.textContent = 'Main Admin Key is required for Main KB ingestion.';
     uploadStatus.className = 'upload-status error';
     return;
   }
@@ -282,11 +334,18 @@ uploadBtn.addEventListener('click', async () => {
 
   const formData = new FormData();
   formData.append('file', file);
+  formData.append('mode', ingestMode);
+  formData.append('sandbox_key', sandboxKey);
 
   try {
+    const headers = {};
+    if (ingestMode === 'admin') {
+      headers['X-Admin-Key'] = adminKey;
+    }
+
     const res = await fetch('/api/ingest', {
       method: 'POST',
-      headers: { 'X-Admin-Key': adminKey },
+      headers,
       body: formData
     });
 
@@ -302,7 +361,6 @@ uploadBtn.addEventListener('click', async () => {
       ingestBarFill.style.width = '20%';
     }
 
-    // Poll job status until completed or failed
     while (true) {
       await new Promise(r => setTimeout(r, 1000));
       const pollRes = await fetch(`/api/ingest/status/${jobId}`);
@@ -324,7 +382,16 @@ uploadBtn.addEventListener('click', async () => {
       }
 
       if (job.status === 'completed') {
-        uploadStatus.textContent = `Indexed "${job.file}" into ${job.total_chunks} chunks (${job.ids_created} Pinecone vectors created in ${elapsed}s).`;
+        if (job.mode === 'sandbox' && job.namespace) {
+          activeNamespace = job.namespace;
+          localStorage.setItem('resolviq_namespace', activeNamespace);
+        } else {
+          activeNamespace = '';
+          localStorage.removeItem('resolviq_namespace');
+        }
+        updateActiveKbUi();
+
+        uploadStatus.textContent = `Indexed "${job.file}" into ${job.total_chunks} chunks in namespace "${job.namespace}" (${elapsed}s). Chat is now querying this KB!`;
         uploadStatus.className = 'upload-status success';
         fileInput.value = '';
         break;

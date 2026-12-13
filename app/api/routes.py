@@ -1,8 +1,9 @@
 from pathlib import Path
+import re
 import threading
 import time
 import uuid
-from fastapi import APIRouter, UploadFile, File, HTTPException, Header, Query
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.rag.workflow import ask
@@ -17,6 +18,7 @@ _JOBS_LOCK = threading.Lock()
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=3000, description="The user query or IT problem description.")
+    namespace: str | None = Field(default=None, description="Optional sandbox namespace for visitor-ingested docs.")
 
 class ChatResponse(BaseModel):
     answer: str
@@ -37,7 +39,7 @@ def health():
 @router.post("/chat", response_model=ChatResponse)
 def chat(payload: ChatRequest):
     try:
-        result = ask(payload.question)
+        result = ask(payload.question, namespace=payload.namespace)
         write_audit(payload.question, result["source_used"], result.get("trace", []))
 
         return ChatResponse(
@@ -50,7 +52,7 @@ def chat(payload: ChatRequest):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-def _run_ingest_job(job_id: str, file_name: str, chunks: list):
+def _run_ingest_job(job_id: str, file_name: str, chunks: list, namespace: str):
     started = time.time()
     try:
         with _JOBS_LOCK:
@@ -67,7 +69,7 @@ def _run_ingest_job(job_id: str, file_name: str, chunks: list):
                 _INGEST_JOBS[job_id]["processed_chunks"] = done
                 _INGEST_JOBS[job_id]["stage"] = f"Indexed {done}/{total} chunks..."
 
-        ids = add_documents(chunks, on_progress=on_progress)
+        ids = add_documents(chunks, namespace=namespace, on_progress=on_progress)
 
         with _JOBS_LOCK:
             _INGEST_JOBS[job_id].update(
@@ -92,9 +94,22 @@ def _run_ingest_job(job_id: str, file_name: str, chunks: list):
 
 
 @router.post("/ingest")
-async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default="")):
-    if x_admin_key != settings.admin_api_key:
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin API key.")
+async def ingest(
+    file: UploadFile = File(...),
+    mode: str = Form(default="sandbox"),
+    sandbox_key: str = Form(default=""),
+    x_admin_key: str = Header(default=""),
+):
+    is_admin = mode == "admin"
+    if is_admin:
+        if x_admin_key != settings.admin_api_key:
+            raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin API key.")
+        target_namespace = settings.pinecone_namespace
+    else:
+        clean_key = re.sub(r"[^a-zA-Z0-9_-]+", "-", sandbox_key.strip()).strip("-")[:32]
+        if not clean_key:
+            clean_key = uuid.uuid4().hex[:8]
+        target_namespace = f"sandbox-{clean_key.lower()}"
 
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in SUPPORTED:
@@ -118,6 +133,8 @@ async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default
         _INGEST_JOBS[job_id] = {
             "job_id": job_id,
             "file": dest.name,
+            "namespace": target_namespace,
+            "mode": "admin" if is_admin else "sandbox",
             "status": "queued",
             "stage": "Queued for indexing...",
             "total_chunks": len(chunks),
@@ -131,7 +148,7 @@ async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default
 
     threading.Thread(
         target=_run_ingest_job,
-        args=(job_id, dest.name, chunks),
+        args=(job_id, dest.name, chunks, target_namespace),
         daemon=True,
     ).start()
 
@@ -139,6 +156,8 @@ async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default
         "job_id": job_id,
         "message": "Document queued for background indexing",
         "file": dest.name,
+        "namespace": target_namespace,
+        "mode": "admin" if is_admin else "sandbox",
         "chunks": len(chunks),
         "estimated_seconds": estimated_seconds,
     }

@@ -12,6 +12,7 @@ class EvidenceGrade(BaseModel):
 class AgentState(TypedDict):
     question: str
     current_query: str
+    namespace: str
     kb_docs: List[Document]
     web_results: str
     kb_grade: str

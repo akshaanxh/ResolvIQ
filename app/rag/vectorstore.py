@@ -9,7 +9,7 @@ settings = get_settings()
 
 
 _embeddings = None
-_vectorstore = None
+_vectorstores: dict[str, PineconeVectorStore] = {}
 
 
 EMBEDDING_DIMENSIONS = {
@@ -135,26 +135,24 @@ def ensure_index():
 
 
 
-def get_vectorstore():
-    global _vectorstore
-    if _vectorstore is None:
+def get_vectorstore(namespace: str | None = None):
+    ns = (namespace or settings.pinecone_namespace).strip() or settings.pinecone_namespace
+    if ns not in _vectorstores:
         index = ensure_index()
-        _vectorstore = PineconeVectorStore(
+        _vectorstores[ns] = PineconeVectorStore(
             index=index,
             embedding=get_embeddings(),
-            namespace=settings.pinecone_namespace,
+            namespace=ns,
         )
-    return _vectorstore
+    return _vectorstores[ns]
 
 
-
-def get_retriever():
-    return get_vectorstore().as_retriever(search_kwargs={"k": settings.top_k})
-
+def get_retriever(namespace: str | None = None):
+    return get_vectorstore(namespace=namespace).as_retriever(search_kwargs={"k": settings.top_k})
 
 
-def add_documents(chunks, on_progress=None):
-    store = get_vectorstore()
+def add_documents(chunks, namespace: str | None = None, on_progress=None):
+    store = get_vectorstore(namespace=namespace)
     ids: list[str] = []
     batch_size = 32
     total = len(chunks)
@@ -164,3 +162,35 @@ def add_documents(chunks, on_progress=None):
         if on_progress:
             on_progress(min(start + len(batch), total), total)
     return ids
+
+
+def seed_main_kb_if_empty():
+    """Populate the main namespace with sample_kb docs if it has zero vectors."""
+    try:
+        if not settings.pinecone_api_key:
+            return
+        index = ensure_index()
+        stats = index.describe_index_stats()
+        namespaces = stats.get("namespaces", {}) if isinstance(stats, dict) else getattr(stats, "namespaces", {}) or {}
+        main_ns = settings.pinecone_namespace
+        ns_info = namespaces.get(main_ns, {})
+        vec_count = ns_info.get("vector_count", 0) if isinstance(ns_info, dict) else getattr(ns_info, "vector_count", 0)
+        if vec_count and vec_count > 0:
+            return
+
+        from pathlib import Path
+        from app.services.ingestion import load_file, chunk_documents, SUPPORTED
+
+        kb_dir = Path(settings.sample_kb_dir)
+        if not kb_dir.exists():
+            return
+        docs = []
+        for f in sorted(kb_dir.iterdir()):
+            if f.is_file() and f.suffix.lower() in SUPPORTED:
+                docs.extend(load_file(f))
+        if docs:
+            chunks = chunk_documents(docs)
+            add_documents(chunks, namespace=main_ns)
+            print(f"Seeded {len(chunks)} chunks into main KB namespace '{main_ns}'.")
+    except Exception as exc:
+        print(f"Main KB auto-seed skipped: {exc}")

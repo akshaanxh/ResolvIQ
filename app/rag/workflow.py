@@ -104,7 +104,8 @@ def route_after_router(state: AgentState) -> Literal["retrieve_kb", "direct_answ
     return "retrieve_kb" if state["source_used"] == "kb" else "direct_answer"
 
 def retrieve_kb(state: AgentState):
-    docs = get_retriever().invoke(state["current_query"])
+    ns = state.get("namespace") or None
+    docs = get_retriever(namespace=ns).invoke(state["current_query"])
     return {"kb_docs": docs, "trace": add_trace(state, f"Private KB retrieval → {len(docs)} chunks")}
 
 def grade_kb(state: AgentState):
@@ -243,10 +244,11 @@ def build_graph():
 
 agent_graph = build_graph()
 
-def ask(question: str):
+def ask(question: str, namespace: str | None = None):
     initial: AgentState = {
         "question": question,
         "current_query": question,
+        "namespace": namespace or "",
         "kb_docs": [],
         "web_results": "",
         "kb_grade": "",
