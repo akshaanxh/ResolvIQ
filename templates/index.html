@@ -222,6 +222,15 @@
         <button id="uploadBtn" class="btn-ingest full-w" type="button">
           Chunk &amp; Index into Pinecone
         </button>
+        <div id="ingestProgressWrap" class="ingest-progress hidden">
+          <div class="ingest-progress-meta">
+            <span id="ingestStage">Preparing...</span>
+            <span id="ingestEta">Est. ~10s</span>
+          </div>
+          <div class="ingest-bar-track">
+            <div id="ingestBarFill" class="ingest-bar-fill"></div>
+          </div>
+        </div>
         <div id="uploadStatus" class="upload-status"></div>
       </div>
     </div>

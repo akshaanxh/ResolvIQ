@@ -1,14 +1,19 @@
 from pathlib import Path
+import threading
+import time
+import uuid
 from fastapi import APIRouter, UploadFile, File, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.rag.workflow import ask
-from app.rag.vectorstore import add_documents 
+from app.rag.vectorstore import add_documents, ensure_index
 from app.services.ingestion import load_file, chunk_documents, SUPPORTED
 from app.services.audit import write_audit, get_recent_audits
 
 router = APIRouter(prefix="/api")
 settings = get_settings()
+_INGEST_JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=2, max_length=3000, description="The user query or IT problem description.")
@@ -45,18 +50,59 @@ def chat(payload: ChatRequest):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+def _run_ingest_job(job_id: str, file_name: str, chunks: list):
+    started = time.time()
+    try:
+        with _JOBS_LOCK:
+            _INGEST_JOBS[job_id]["status"] = "running"
+            _INGEST_JOBS[job_id]["stage"] = "Preparing Pinecone vector index..."
+
+        ensure_index()
+
+        with _JOBS_LOCK:
+            _INGEST_JOBS[job_id]["stage"] = f"Embedding & indexing {len(chunks)} chunks..."
+
+        def on_progress(done: int, total: int):
+            with _JOBS_LOCK:
+                _INGEST_JOBS[job_id]["processed_chunks"] = done
+                _INGEST_JOBS[job_id]["stage"] = f"Indexed {done}/{total} chunks..."
+
+        ids = add_documents(chunks, on_progress=on_progress)
+
+        with _JOBS_LOCK:
+            _INGEST_JOBS[job_id].update(
+                {
+                    "status": "completed",
+                    "stage": "Completed",
+                    "processed_chunks": len(chunks),
+                    "ids_created": len(ids),
+                    "elapsed_seconds": round(time.time() - started, 1),
+                }
+            )
+    except Exception as exc:
+        with _JOBS_LOCK:
+            _INGEST_JOBS[job_id].update(
+                {
+                    "status": "failed",
+                    "stage": "Failed",
+                    "error": str(exc),
+                    "elapsed_seconds": round(time.time() - started, 1),
+                }
+            )
+
+
 @router.post("/ingest")
 async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default="")):
     if x_admin_key != settings.admin_api_key:
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin API key.")
-    
+
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in SUPPORTED:
         raise HTTPException(
             status_code=400,
             detail=f"Unsupported format '{suffix}'. Supported formats: {', '.join(sorted(SUPPORTED))}"
         )
-    
+
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
     dest = upload_dir / Path(file.filename).name
@@ -64,14 +110,51 @@ async def ingest(file: UploadFile = File(...), x_admin_key: str = Header(default
 
     docs = load_file(dest)
     chunks = chunk_documents(docs)
-    ids = add_documents(chunks)
+
+    estimated_seconds = max(5, round(len(chunks) * 0.35 + 6))
+    job_id = uuid.uuid4().hex[:12]
+
+    with _JOBS_LOCK:
+        _INGEST_JOBS[job_id] = {
+            "job_id": job_id,
+            "file": dest.name,
+            "status": "queued",
+            "stage": "Queued for indexing...",
+            "total_chunks": len(chunks),
+            "processed_chunks": 0,
+            "ids_created": 0,
+            "estimated_seconds": estimated_seconds,
+            "started_at": time.time(),
+            "elapsed_seconds": 0.0,
+            "error": "",
+        }
+
+    threading.Thread(
+        target=_run_ingest_job,
+        args=(job_id, dest.name, chunks),
+        daemon=True,
+    ).start()
 
     return {
-        "message": "Document successfully ingested and indexed",
+        "job_id": job_id,
+        "message": "Document queued for background indexing",
         "file": dest.name,
         "chunks": len(chunks),
-        "ids_created": len(ids)
+        "estimated_seconds": estimated_seconds,
     }
+
+
+@router.get("/ingest/status/{job_id}")
+def ingest_status(job_id: str):
+    with _JOBS_LOCK:
+        job = _INGEST_JOBS.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Ingestion job not found.")
+        payload = dict(job)
+        if payload["status"] in ("queued", "running"):
+            payload["elapsed_seconds"] = round(time.time() - payload["started_at"], 1)
+        payload.pop("started_at", None)
+        return payload
 
 @router.get("/audit")
 def audit_logs(limit: int = Query(default=20, ge=1, le=100), x_admin_key: str = Header(default="")):

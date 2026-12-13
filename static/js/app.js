@@ -238,12 +238,17 @@ const openModalBtn = document.getElementById('openUpload');
 const closeModalBtn = document.getElementById('closeUpload');
 const uploadBtn = document.getElementById('uploadBtn');
 const uploadStatus = document.getElementById('uploadStatus');
+const ingestProgressWrap = document.getElementById('ingestProgressWrap');
+const ingestStage = document.getElementById('ingestStage');
+const ingestEta = document.getElementById('ingestEta');
+const ingestBarFill = document.getElementById('ingestBarFill');
 
 openModalBtn.addEventListener('click', () => modal.classList.remove('hidden'));
 closeModalBtn.addEventListener('click', () => {
   modal.classList.add('hidden');
   uploadStatus.textContent = '';
   uploadStatus.className = 'upload-status';
+  if (ingestProgressWrap) ingestProgressWrap.classList.add('hidden');
 });
 
 uploadBtn.addEventListener('click', async () => {
@@ -264,9 +269,16 @@ uploadBtn.addEventListener('click', async () => {
     return;
   }
 
-  uploadStatus.textContent = `Chunking and embedding ${file.name}...`;
+  uploadStatus.textContent = `Uploading & chunking ${file.name}...`;
   uploadStatus.className = 'upload-status';
   uploadBtn.disabled = true;
+
+  if (ingestProgressWrap) {
+    ingestProgressWrap.classList.remove('hidden');
+    ingestStage.textContent = 'Uploading file...';
+    ingestEta.textContent = 'Calculating ETA...';
+    ingestBarFill.style.width = '12%';
+  }
 
   const formData = new FormData();
   formData.append('file', file);
@@ -278,12 +290,50 @@ uploadBtn.addEventListener('click', async () => {
       body: formData
     });
 
-    const data = await parseJsonSafe(res);
-    if (!res.ok) throw new Error(data.detail || 'Ingestion failed');
+    const startData = await parseJsonSafe(res);
+    if (!res.ok) throw new Error(startData.detail || 'Ingestion failed');
 
-    uploadStatus.textContent = `Indexed "${data.file}" into ${data.chunks} chunks (${data.ids_created} Pinecone vectors created).`;
-    uploadStatus.className = 'upload-status success';
-    fileInput.value = '';
+    const jobId = startData.job_id;
+    const estTotal = startData.estimated_seconds || 10;
+
+    if (ingestProgressWrap) {
+      ingestStage.textContent = `Queued (${startData.chunks} chunks)...`;
+      ingestEta.textContent = `Est. ~${estTotal}s`;
+      ingestBarFill.style.width = '20%';
+    }
+
+    // Poll job status until completed or failed
+    while (true) {
+      await new Promise(r => setTimeout(r, 1000));
+      const pollRes = await fetch(`/api/ingest/status/${jobId}`);
+      const job = await parseJsonSafe(pollRes);
+      if (!pollRes.ok) throw new Error(job.detail || 'Failed to check ingestion status');
+
+      const elapsed = Math.round(job.elapsed_seconds || 0);
+      const remaining = Math.max(0, Math.round((job.estimated_seconds || estTotal) - elapsed));
+      const pct = job.total_chunks > 0
+        ? Math.min(95, Math.max(20, Math.round((job.processed_chunks / job.total_chunks) * 100)))
+        : 35;
+
+      if (ingestProgressWrap) {
+        ingestStage.textContent = job.stage || 'Indexing...';
+        ingestEta.textContent = job.status === 'completed'
+          ? `Done in ${elapsed}s`
+          : `~${remaining}s left (${elapsed}s elapsed)`;
+        ingestBarFill.style.width = job.status === 'completed' ? '100%' : `${pct}%`;
+      }
+
+      if (job.status === 'completed') {
+        uploadStatus.textContent = `Indexed "${job.file}" into ${job.total_chunks} chunks (${job.ids_created} Pinecone vectors created in ${elapsed}s).`;
+        uploadStatus.className = 'upload-status success';
+        fileInput.value = '';
+        break;
+      }
+
+      if (job.status === 'failed') {
+        throw new Error(job.error || 'Background ingestion failed');
+      }
+    }
   } catch (err) {
     uploadStatus.textContent = `Error: ${err.message}`;
     uploadStatus.className = 'upload-status error';

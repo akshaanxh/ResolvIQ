@@ -32,12 +32,17 @@ class PineconeInferenceEmbeddings(Embeddings):
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        res = self.pc.inference.embed(
-            model=self.model,
-            inputs=texts,
-            parameters={"input_type": "passage", "truncate": "END"},
-        )
-        return [item["values"] for item in res]
+        vectors: list[list[float]] = []
+        batch_size = 64
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start : start + batch_size]
+            res = self.pc.inference.embed(
+                model=self.model,
+                inputs=batch,
+                parameters={"input_type": "passage", "truncate": "END"},
+            )
+            vectors.extend(item["values"] for item in res)
+        return vectors
 
     def embed_query(self, text: str) -> list[float]:
         res = self.pc.inference.embed(
@@ -148,6 +153,14 @@ def get_retriever():
 
 
 
-def add_documents(chunks):
+def add_documents(chunks, on_progress=None):
     store = get_vectorstore()
-    return store.add_documents(chunks)
+    ids: list[str] = []
+    batch_size = 32
+    total = len(chunks)
+    for start in range(0, total, batch_size):
+        batch = chunks[start : start + batch_size]
+        ids.extend(store.add_documents(batch))
+        if on_progress:
+            on_progress(min(start + len(batch), total), total)
+    return ids
