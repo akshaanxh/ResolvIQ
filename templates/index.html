@@ -1,195 +1,198 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ app_name }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css" />
 </head>
 <body>
-  <div class="shell">
-    <!-- Left Navigation & Pipeline Info -->
-    <aside class="sidebar">
-      <div class="sidebar-top">
-        <div class="brand">
-          <div class="brand-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-            </svg>
-          </div>
+  <div class="workspace">
+    <!-- Left Command Rail -->
+    <aside class="rail-left">
+      <div class="rail-top">
+        <div class="brand-row">
+          <div class="brand-mark">RQ</div>
           <div>
-            <div class="brand-name">Resolv<span>IQ</span></div>
-            <div class="brand-tagline">Autonomous IT Operations</div>
+            <div class="brand-title">Resolv<span>IQ</span></div>
+            <div class="brand-sub">IT AGENTIC COPILOT</div>
           </div>
         </div>
 
-        <div class="status-pill-wrap">
-          <span class="status-indicator"></span>
-          <span class="status-text">Agent Pipeline Active</span>
+        <div class="health-bar">
+          <span class="health-dot"></span>
+          <span>LANGGRAPH PIPELINE ONLINE</span>
         </div>
 
-        <div class="workflow-card">
-          <div class="workflow-header">
-            <span class="card-title">Agentic RAG Engine</span>
-            <span class="badge-tech">LangGraph</span>
+        <div class="pipeline-box">
+          <div class="box-head">
+            <span>EXECUTION GRAPH</span>
+            <span class="mono-chip">6 NODES</span>
           </div>
           <div class="flow-list">
             <div class="flow-step" id="step-route">
-              <span class="step-num">01</span>
-              <div class="step-desc">
+              <span class="step-idx">01</span>
+              <div class="step-info">
                 <strong>Intent Classifier</strong>
-                <span>Direct vs Knowledge routing</span>
+                <span>Direct chat vs IT KB</span>
               </div>
             </div>
             <div class="flow-step" id="step-retrieve">
-              <span class="step-num">02</span>
-              <div class="step-desc">
-                <strong>Vector KB Retrieval</strong>
-                <span>Pinecone cosine similarity</span>
+              <span class="step-idx">02</span>
+              <div class="step-info">
+                <strong>Pinecone Retrieval</strong>
+                <span>Private runbook vectors</span>
               </div>
             </div>
             <div class="flow-step" id="step-grade">
-              <span class="step-num">03</span>
-              <div class="step-desc">
+              <span class="step-idx">03</span>
+              <div class="step-info">
                 <strong>Evidence Grader</strong>
-                <span>Evaluates relevance & completeness</span>
+                <span>Sufficiency verification</span>
               </div>
             </div>
             <div class="flow-step" id="step-fallback">
-              <span class="step-num">04</span>
-              <div class="step-desc">
-                <strong>Real-time Vendor Search</strong>
-                <span>Tavily web intelligence fallback</span>
+              <span class="step-idx">04</span>
+              <div class="step-info">
+                <strong>Tavily Web Search</strong>
+                <span>Live vendor outage fallback</span>
               </div>
             </div>
             <div class="flow-step" id="step-rewrite">
-              <span class="step-num">05</span>
-              <div class="step-desc">
-                <strong>Autonomous Query Rewrite</strong>
-                <span>Self-correction retry loop</span>
+              <span class="step-idx">05</span>
+              <div class="step-info">
+                <strong>Query Reformulation</strong>
+                <span>Self-healing retry loop</span>
               </div>
             </div>
             <div class="flow-step" id="step-synthesize">
-              <span class="step-num">06</span>
-              <div class="step-desc">
-                <strong>Grounded Synthesis</strong>
-                <span>Anti-hallucination runbook answers</span>
+              <span class="step-idx">06</span>
+              <div class="step-info">
+                <strong>Grounded Answer</strong>
+                <span>Citations &amp; audit log</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="sidebar-bottom">
-        <button id="openUpload" class="action-btn-primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
-          </svg>
-          <span>Ingest Knowledge Doc</span>
+      <div class="rail-bottom">
+        <button id="openUpload" class="btn-ingest">
+          <span>+ Ingest Knowledge Doc</span>
         </button>
-        <div class="sidebar-meta">
-          <span>Enterprise Edition &bull; v1.2</span>
+        <div class="rail-foot">
+          <span>PINECONE + GROQ + TAVILY</span>
         </div>
       </div>
     </aside>
 
-    <!-- Main Workspace -->
-    <main class="main">
-      <header class="topbar">
-        <div class="topbar-left">
-          <div class="agent-avatar">AI</div>
-          <div>
-            <div class="topbar-title">ResolvIQ IT Helpdesk Copilot</div>
-            <div class="topbar-sub">Connected to Enterprise Runbooks & Live Vendor Feeds</div>
-          </div>
+    <!-- Center Resolution Desk -->
+    <main class="desk">
+      <header class="desk-header">
+        <div class="desk-title-wrap">
+          <h1>Incident Resolution Desk</h1>
+          <p>Grounded answers from private enterprise runbooks with live vendor search fallback</p>
         </div>
-        <div class="topbar-right">
-          <span class="sys-badge">Pinecone Serverless</span>
-          <span class="sys-badge">GPT-4o Mini</span>
-          <span class="sys-badge">Tavily Live Web</span>
+        <div class="desk-controls">
+          <button id="toggleGuideBtn" class="btn-ghost" type="button">Hide Guide</button>
+          <button id="clearChatBtn" class="btn-ghost" type="button">Clear Chat</button>
+          <button id="themeToggle" class="btn-icon" type="button" title="Toggle Light / Dark Mode">🌙</button>
         </div>
       </header>
 
-      <section id="chat" class="chat-area">
-        <div class="message assistant">
-          <div class="avatar">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-            </svg>
+      <!-- New User Step-by-Step Guide -->
+      <section id="onboardingPanel" class="onboarding-card">
+        <div class="onboarding-head">
+          <span class="mono-chip">NEW USER QUICKSTART // HOW RESOLVIQ WORKS</span>
+          <span class="onboarding-hint">4 simple steps to test private RAG + live web fallback</span>
+        </div>
+        <div class="steps-grid">
+          <div class="guide-step">
+            <span class="guide-num">STEP 01</span>
+            <strong>Ask or Pick a Preset</strong>
+            <p>Type any IT policy, VPN, MFA, or outage question below (or click a quick chip).</p>
           </div>
-          <div class="bubble">
-            <div class="bubble-header">
-              <span class="sender-name">ResolvIQ Copilot</span>
-              <span class="timestamp">System Online</span>
+          <div class="guide-step">
+            <span class="guide-num">STEP 02</span>
+            <strong>Watch Decision Trace</strong>
+            <p>Track how the LangGraph router, Pinecone KB, and evidence grader execute in real time.</p>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">STEP 03</span>
+            <strong>Ingest Your Docs</strong>
+            <p>Click <em>+ Ingest Knowledge Doc</em>, enter your <code>ADMIN_API_KEY</code>, and index a PDF/MD/DOCX.</p>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">STEP 04</span>
+            <strong>Verify Citations</strong>
+            <p>Every response labels its exact source (Private KB vs Tavily Web) with links.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chat Stream -->
+      <section id="chat" class="chat-stream">
+        <div class="message assistant">
+          <div class="msg-avatar">RQ</div>
+          <div class="msg-card">
+            <div class="msg-meta">
+              <span class="msg-sender">ResolvIQ Copilot</span>
+              <span class="msg-time">Ready</span>
             </div>
-            <div class="bubble-body">
-              <p>Welcome to <strong>ResolvIQ</strong>, your autonomous enterprise IT support resolution copilot. I resolve enterprise incidents by referencing verified private IT runbooks and synthesizing real-time vendor telemetry when external disruptions occur.</p>
-              <div class="quick-prompts-label">Try asking:</div>
-              <ul class="intro-prompts">
-                <li>&ldquo;How do I configure and connect to the Corporate Secure VPN?&rdquo;</li>
-                <li>&ldquo;What is our corporate password complexity and lockout policy?&rdquo;</li>
-                <li>&ldquo;What is the latest Microsoft 365 / Teams outage status and mitigation?&rdquo;</li>
-              </ul>
+            <div class="msg-body">
+              <p>Welcome to <strong>ResolvIQ</strong>. Ask an IT support question below — I will first check your private Pinecone knowledge base, grade the evidence, and automatically fall back to live Tavily vendor search if internal docs are missing.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section class="composer-wrap">
-        <div class="examples-bar">
-          <span class="examples-tag">Quick Inquiries:</span>
-          <button class="example-chip">Corporate VPN setup</button>
-          <button class="example-chip">Password reset policy</button>
-          <button class="example-chip">Lost or stolen laptop protocol</button>
-          <button class="example-chip">Microsoft Teams live outage guidance</button>
+      <!-- Composer -->
+      <section class="composer-dock">
+        <div class="chips-row">
+          <span class="chips-label">TRY:</span>
+          <button class="example-chip" type="button">How do I configure the Corporate Secure VPN?</button>
+          <button class="example-chip" type="button">What is our corporate password reset &amp; MFA policy?</button>
+          <button class="example-chip" type="button">Lost or stolen company laptop protocol</button>
+          <button class="example-chip" type="button">Latest Microsoft Teams outage status</button>
         </div>
-        <form id="chatForm" class="composer">
-          <textarea id="question" rows="2" placeholder="Describe the IT issue, error code, or policy question..." required></textarea>
-          <button type="submit" id="sendBtn" class="send-btn">
-            <span>Send Request</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13"></line>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-            </svg>
+        <form id="chatForm" class="composer-form">
+          <textarea id="question" rows="2" placeholder="Describe the IT issue, error code, or policy question... (Enter to send, Shift+Enter for new line)" required></textarea>
+          <button type="submit" id="sendBtn" class="btn-send">
+            <span>Resolve →</span>
           </button>
         </form>
       </section>
     </main>
 
-    <!-- Right Observability & Execution Trace Panel -->
-    <aside class="trace-panel">
-      <div class="trace-header">
+    <!-- Right Observability Panel -->
+    <aside class="rail-right">
+      <div class="trace-head">
         <h2>Decision Trace</h2>
-        <span class="trace-counter" id="traceCount">0 Events</span>
+        <span class="mono-chip" id="traceCount">0 Events</span>
       </div>
-      <p class="trace-sub">Real-time inspection of LangGraph agentic nodes, evidence grading, and retrieval routing.</p>
-      
-      <div id="trace" class="trace-list">
+      <p class="trace-desc">Live node-by-node LangGraph routing, grading, and fallback telemetry.</p>
+
+      <div id="trace" class="trace-feed">
         <div class="empty-trace">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <p>No active execution trace.<br>Submit an inquiry to observe agent reasoning.</p>
+          <p>No active trace yet.<br>Send a query to inspect agent routing.</p>
         </div>
       </div>
 
-      <div class="audit-card">
-        <div class="audit-row">
-          <span class="audit-label">Resolution Source</span>
-          <span id="sourceUsed" class="audit-val">—</span>
+      <div class="telemetry-box">
+        <div class="tel-row">
+          <span>Resolution Source</span>
+          <strong id="sourceUsed">—</strong>
         </div>
-        <div class="audit-row">
-          <span class="audit-label">Audit DB</span>
-          <span class="audit-val-ready">Active (SQLite)</span>
+        <div class="tel-row">
+          <span>Audit Log</span>
+          <strong class="tel-ok">SQLite Active</strong>
         </div>
-        <div class="audit-row">
-          <span class="audit-label">Pipeline Guardrails</span>
-          <span class="audit-val-ready">Enforced</span>
+        <div class="tel-row">
+          <span>Grounding Guardrail</span>
+          <strong class="tel-ok">Enforced</strong>
         </div>
       </div>
     </aside>
@@ -200,23 +203,24 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h2>Ingest Enterprise Document</h2>
-          <p class="modal-sub">Add internal runbooks, security advisories, or IT policies into Pinecone vector index.</p>
+          <span class="mono-chip">KNOWLEDGE BASE INGESTION</span>
+          <h2>Index Enterprise Document</h2>
+          <p class="modal-sub">Upload a runbook, policy, or advisory (.pdf, .txt, .md, .docx) into Pinecone.</p>
         </div>
-        <button id="closeUpload" class="close-btn">&times;</button>
+        <button id="closeUpload" class="close-btn" type="button">&times;</button>
       </div>
 
       <div class="modal-form">
-        <label class="input-label" for="adminKey">Admin Authentication Key</label>
-        <input id="adminKey" type="password" placeholder="Enter ADMIN_API_KEY" />
+        <label class="field-label" for="adminKey">Admin Key (ADMIN_API_KEY)</label>
+        <input id="adminKey" type="password" placeholder="Enter your ADMIN_API_KEY" />
 
-        <label class="input-label" for="fileInput">Document File (.pdf, .txt, .md, .docx)</label>
-        <div class="file-drop-area">
+        <label class="field-label" for="fileInput">Select Document (.pdf, .txt, .md, .docx)</label>
+        <div class="file-drop">
           <input id="fileInput" type="file" accept=".pdf,.txt,.md,.docx" />
         </div>
 
-        <button id="uploadBtn" class="action-btn-primary full-width">
-          <span>Chunk & Index into Pinecone</span>
+        <button id="uploadBtn" class="btn-ingest full-w" type="button">
+          Chunk &amp; Index into Pinecone
         </button>
         <div id="uploadStatus" class="upload-status"></div>
       </div>

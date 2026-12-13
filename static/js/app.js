@@ -1,6 +1,6 @@
 /**
  * ResolvIQ - Enterprise IT Agentic Copilot
- * Frontend Controller & Trace Visualizer
+ * Frontend Controller, Onboarding & Trace Visualizer
  */
 
 const chatArea = document.getElementById('chat');
@@ -11,7 +11,44 @@ const traceCount = document.getElementById('traceCount');
 const sourceUsedEl = document.getElementById('sourceUsed');
 const sendBtn = document.getElementById('sendBtn');
 
-// Helper: Escape HTML
+// Theme Toggle
+const themeToggle = document.getElementById('themeToggle');
+(function initTheme() {
+  const saved = localStorage.getItem('resolviq_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  if (themeToggle) themeToggle.textContent = saved === 'dark' ? '☀️' : '🌙';
+})();
+
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('resolviq_theme', next);
+    themeToggle.textContent = next === 'dark' ? '☀️' : '🌙';
+  });
+}
+
+// Onboarding Guide Toggle
+const onboardingPanel = document.getElementById('onboardingPanel');
+const toggleGuideBtn = document.getElementById('toggleGuideBtn');
+if (toggleGuideBtn && onboardingPanel) {
+  toggleGuideBtn.addEventListener('click', () => {
+    const isHidden = onboardingPanel.classList.toggle('hidden');
+    toggleGuideBtn.textContent = isHidden ? 'Show Guide' : 'Hide Guide';
+  });
+}
+
+// Clear Chat
+const clearChatBtn = document.getElementById('clearChatBtn');
+if (clearChatBtn) {
+  clearChatBtn.addEventListener('click', () => {
+    chatArea.innerHTML = '';
+    renderTraces([]);
+    sourceUsedEl.textContent = '—';
+    setWorkflowStep(null);
+  });
+}
+
 function escapeHtml(str = '') {
   return str.replace(/[&<>'"]/g, c => ({
     '&': '&amp;',
@@ -22,27 +59,17 @@ function escapeHtml(str = '') {
   }[c]));
 }
 
-// Markdown parser for assistant responses (code blocks, bold, lists, inline code)
 function formatMarkdown(text = '') {
   let content = escapeHtml(text);
-
-  // Fenced code blocks ```lang ... ```
-  content = content.replace(/```([a-zA-Z0-9_\-]*)?\n([\s\S]*?)```/g, (match, lang, code) => {
-    return `<pre><code>${code.trim()}</code></pre>`;
-  });
-
-  // Inline code `...`
+  content = content.replace(/```([a-zA-Z0-9_\-]*)?\n([\s\S]*?)```/g, (m, lang, code) => `<pre><code>${code.trim()}</code></pre>`);
   content = content.replace(/`([^`]+)`/g, '<code>$1</code>');
-
-  // Bold **...**
   content = content.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
-  // Bullet items (lines starting with - or * )
   const lines = content.split('\n');
   let inList = false;
   let formatted = [];
 
-  for (let line of lines) {
+  for (const line of lines) {
     const trimmed = line.trim();
     if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
       if (!inList) {
@@ -61,53 +88,48 @@ function formatMarkdown(text = '') {
         formatted.push('</ul>');
         inList = false;
       }
-      if (trimmed.length > 0) {
-        formatted.push(`<p>${trimmed}</p>`);
-      }
+      if (trimmed.length > 0) formatted.push(`<p>${trimmed}</p>`);
     }
   }
   if (inList) formatted.push('</ul>');
-
   return formatted.join('');
 }
 
-// Append message to chat
+async function parseJsonSafe(res) {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`Server returned non-JSON response (HTTP ${res.status}). Please retry.`);
+  }
+}
+
 function appendMessage(role, rawText, source = '', citations = []) {
   const wrap = document.createElement('div');
   wrap.className = `message ${role}`;
 
   const isAssistant = role === 'assistant';
-  const avatarHtml = isAssistant
-    ? `<div class="avatar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-        </svg>
-      </div>`
-    : '';
+  const avatarHtml = isAssistant ? '<div class="msg-avatar">RQ</div>' : '';
 
   let sourceBadge = '';
   if (source === 'private_kb') {
-    sourceBadge = `<div class="answer-source-badge badge-kb">Private Enterprise KB Verified</div>`;
+    sourceBadge = '<div class="answer-source-badge badge-kb">Private Enterprise KB Verified</div>';
   } else if (source === 'web' || source === 'web_search') {
-    sourceBadge = `<div class="answer-source-badge badge-web">Live Vendor Search (Tavily)</div>`;
+    sourceBadge = '<div class="answer-source-badge badge-web">Live Vendor Search (Tavily)</div>';
   } else if (source === 'direct') {
-    sourceBadge = `<div class="answer-source-badge badge-direct">Direct Conversation</div>`;
+    sourceBadge = '<div class="answer-source-badge badge-direct">Direct Conversation</div>';
   } else if (source === 'insufficient_evidence') {
-    sourceBadge = `<div class="answer-source-badge badge-warn">Insufficient Evidence &bull; Ticket Escalated</div>`;
+    sourceBadge = '<div class="answer-source-badge badge-warn">Insufficient Evidence • Escalate to IT</div>';
   }
 
   let citationsHtml = '';
   if (citations && citations.length > 0) {
     citationsHtml = `
       <div class="citations-box">
-        <span class="citations-title">Verified Citations & Runbook References:</span>
+        <span class="citations-title">Verified Citations &amp; References:</span>
         ${citations.map(c => `
           <div class="citation-item">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-            </svg>
-            ${c.url ? `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.title || c.url)}</a>` : `<span>${escapeHtml(c.title)}</span>`}
+            ${c.url ? `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(c.title || c.url)}</a>` : `<span>📄 ${escapeHtml(c.title)}</span>`}
           </div>
         `).join('')}
       </div>
@@ -119,14 +141,12 @@ function appendMessage(role, rawText, source = '', citations = []) {
 
   wrap.innerHTML = `
     ${avatarHtml}
-    <div class="bubble">
-      <div class="bubble-header">
-        <span class="sender-name">${isAssistant ? 'ResolvIQ Copilot' : 'Employee Request'}</span>
-        <span class="timestamp">${now}</span>
+    <div class="msg-card">
+      <div class="msg-meta">
+        <span class="msg-sender">${isAssistant ? 'ResolvIQ Copilot' : 'You'}</span>
+        <span>${now}</span>
       </div>
-      <div class="bubble-body">
-        ${bodyHtml}
-      </div>
+      <div class="msg-body">${bodyHtml}</div>
       ${sourceBadge}
       ${citationsHtml}
     </div>
@@ -136,25 +156,18 @@ function appendMessage(role, rawText, source = '', citations = []) {
   chatArea.scrollTop = chatArea.scrollHeight;
 }
 
-// Render execution traces in right panel
 function renderTraces(events = []) {
   if (!events || events.length === 0) {
-    traceContainer.innerHTML = `
-      <div class="empty-trace">
-        <p>No active execution trace.</p>
-      </div>`;
+    traceContainer.innerHTML = '<div class="empty-trace"><p>No active trace yet.<br>Send a query to inspect agent routing.</p></div>';
     traceCount.textContent = '0 Events';
     return;
   }
 
   traceCount.textContent = `${events.length} Events`;
-  traceContainer.innerHTML = events.map(evt => `
-    <div class="trace-item">${escapeHtml(evt)}</div>
-  `).join('');
+  traceContainer.innerHTML = events.map(evt => `<div class="trace-item">${escapeHtml(evt)}</div>`).join('');
   traceContainer.scrollTop = traceContainer.scrollHeight;
 }
 
-// Set active sidebar step indicators
 function setWorkflowStep(activeStepId) {
   document.querySelectorAll('.flow-step').forEach(el => el.classList.remove('active'));
   if (activeStepId) {
@@ -163,7 +176,6 @@ function setWorkflowStep(activeStepId) {
   }
 }
 
-// Primary Ask Agent handler
 async function askAgent(query) {
   if (!query || !query.trim()) return;
 
@@ -183,22 +195,18 @@ async function askAgent(query) {
       body: JSON.stringify({ question: userQuestion })
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.detail || 'Internal server error processing request');
-    }
+    const data = await parseJsonSafe(res);
+    if (!res.ok) throw new Error(data.detail || 'Internal server error processing request');
 
     appendMessage('assistant', data.answer, data.source_used, data.citations || []);
     renderTraces(data.trace || []);
     sourceUsedEl.textContent = data.source_used || 'Completed';
 
-    // Step highlight depending on source used
     if (data.source_used === 'private_kb') setWorkflowStep('step-synthesize');
     else if (data.source_used === 'web' || data.source_used === 'web_search') setWorkflowStep('step-fallback');
     else setWorkflowStep(null);
-
   } catch (err) {
-    appendMessage('assistant', `⚠️ **Execution Error**: ${err.message}`, 'error');
+    appendMessage('assistant', `**Execution Error**: ${err.message}`, 'insufficient_evidence');
     renderTraces(['Pipeline interrupted with error', err.message]);
     sourceUsedEl.textContent = 'Failed';
     setWorkflowStep(null);
@@ -208,13 +216,11 @@ async function askAgent(query) {
   }
 }
 
-// Event Listeners
 chatForm.addEventListener('submit', (e) => {
   e.preventDefault();
   askAgent(questionInput.value);
 });
 
-// Allow Enter to submit (Shift+Enter for newline)
 questionInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
@@ -222,11 +228,8 @@ questionInput.addEventListener('keydown', (e) => {
   }
 });
 
-// Example Chips
 document.querySelectorAll('.example-chip').forEach(btn => {
-  btn.addEventListener('click', () => {
-    askAgent(btn.textContent.trim());
-  });
+  btn.addEventListener('click', () => askAgent(btn.textContent.trim()));
 });
 
 // Ingest Modal Handling
@@ -275,7 +278,7 @@ uploadBtn.addEventListener('click', async () => {
       body: formData
     });
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     if (!res.ok) throw new Error(data.detail || 'Ingestion failed');
 
     uploadStatus.textContent = `Indexed "${data.file}" into ${data.chunks} chunks (${data.ids_created} Pinecone vectors created).`;
