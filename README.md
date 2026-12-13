@@ -15,6 +15,11 @@
 <br />
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/akshaanxh/ResolvIQ)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-resolviq--wuck.onrender.com-5B46F6?style=for-the-badge)](https://resolviq-wuck.onrender.com/)
+
+<p align="center">
+  <b>Live App:</b> <a href="https://resolviq-wuck.onrender.com/">https://resolviq-wuck.onrender.com/</a>
+</p>
 
 <p align="center">
   <b>ResolvIQ</b> is a production-grade, self-healing enterprise IT support engine designed to resolve Tier-1 and Tier-2 IT inquiries with sub-second intent classification, private runbook vector retrieval, real-time live vendor intelligence fallback, and strict anti-hallucination guardrails.
@@ -56,7 +61,10 @@ Traditional IT chatbots rely on **Static / Naive RAG** which routinely causes cr
 - **Self-Healing Query Reformulation Loop**: If initial evidence grades weak, an autonomous query expansion node reformulates the technical keywords and executes a corrective retry sequence.
 - **Anti-Hallucination Guardrails & Source Citations**: Answers are strictly grounded in verified context. Every recommendation includes clickable source citations, runbook filenames, or vendor URLs.
 - **Compliance & SOC2 Audit Trail**: Full observability into graph traversal decisions, node timings, and queries recorded in SQLite/Postgres for audit logging and IT compliance.
-- **Live Knowledge Ingestion Engine**: Role-Based Access Control (RBAC) admin endpoint for instant, zero-downtime parsing, chunking, and embedding of PDF, DOCX, TXT, and Markdown files.
+- **Dual LLM & Zero-OpenAI Embeddings:** Supports **Groq** (`GROQ_API_KEY` with automatic `/v1/models` resolution) or **OpenAI** (`OPENAI_API_KEY`), paired with **Pinecone Inference** (`llama-text-embed-v2`, 1024-dim) or `text-embedding-3-small`.
+- **Visitor Sandbox + Auto-Seeded Main KB:** Visitors can upload and test their own `.pdf`/`.docx`/`.md`/`.txt` files in an isolated `sandbox-<key>` namespace without an admin key, while the main `enterprise-it-runbooks` namespace stays protected by `ADMIN_API_KEY` and auto-seeds [`resolviq_project_guide.md`](data/sample_kb/resolviq_project_guide.md) on startup.
+- **Background Ingestion with Live ETA:** `POST /api/ingest` parses, chunks, and indexes documents asynchronously with live progress and time-remaining polling (`GET /api/ingest/status/{job_id}`).
+- **Modern Editorial Desk & Onboarding:** 3-column workspace with Light/Dark mode (`Bricolage Grotesque` + `Plus Jakarta Sans` + `JetBrains Mono`), a collapsible 4-step New User Quickstart Guide, and live Decision Trace observability.
 
 ---
 
@@ -239,24 +247,27 @@ Content-Type: application/json
 }
 ```
 
-### 2. Ingest Enterprise Document
+### 2. Ingest Enterprise Document (Background Job + Live Status)
 ```http
 POST /api/ingest
-X-Admin-Key: admin-secret-key
 Content-Type: multipart/form-data
 
-file=@enterprise_vpn_policy_2026.pdf
+mode=sandbox&sandbox_key=my-test-kb&file=@enterprise_vpn_policy_2026.pdf
 ```
+*(Pass `mode=admin` with header `X-Admin-Key: <ADMIN_API_KEY>` to index into the main `enterprise-it-runbooks` namespace.)*
 
-**Response**:
+**Response (`POST /api/ingest`)**:
 ```json
 {
-  "message": "Document successfully ingested and indexed",
+  "job_id": "a1b2c3d4e5f6",
+  "message": "Document queued for background parsing and indexing",
   "file": "enterprise_vpn_policy_2026.pdf",
-  "chunks": 12,
-  "ids_created": 12
+  "namespace": "sandbox-my-test-kb",
+  "mode": "sandbox",
+  "estimated_seconds": 10
 }
 ```
+Poll live progress & ETA: `GET /api/ingest/status/{job_id}`.
 
 ### 3. Compliance Audit Logs
 ```http
