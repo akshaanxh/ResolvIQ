@@ -12,6 +12,10 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 
+<br />
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/akshaanxh/ResolvIQ)
+
 <p align="center">
   <b>ResolvIQ</b> is a production-grade, self-healing enterprise IT support engine designed to resolve Tier-1 and Tier-2 IT inquiries with sub-second intent classification, private runbook vector retrieval, real-time live vendor intelligence fallback, and strict anti-hallucination guardrails.
 </p>
