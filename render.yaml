@@ -9,7 +9,7 @@ services:
         value: "8080"
       - key: APP_ENV
         value: production
-      - key: OPENAI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
       - key: PINECONE_API_KEY
         sync: false

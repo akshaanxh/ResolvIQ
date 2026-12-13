@@ -1,5 +1,7 @@
 import logging
 from typing import Literal
+import requests
+from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from langchain_tavily import TavilySearch
 from langgraph.graph import StateGraph, START, END
@@ -13,16 +15,60 @@ settings = get_settings()
 _llm = None
 _web_search = None
 
+def _resolve_groq_model(api_key: str, preferred: str = "") -> str:
+    candidate = preferred.strip()
+    try:
+        resp = requests.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=5,
+        )
+        resp.raise_for_status()
+        models = [m.get("id", "") for m in resp.json().get("data", []) if m.get("id")]
+        if candidate and candidate in models:
+            return candidate
+        excluded = ("whisper", "orpheus", "tts", "guard", "safeguard", "embed")
+        chat_models = [m for m in models if not any(t in m.lower() for t in excluded)]
+        if chat_models:
+            for prefix in (
+                "llama-3.3-70b",
+                "llama-3.1-8b",
+                "openai/gpt-oss-120b",
+                "openai/gpt-oss-20b",
+                "meta-llama/llama-4",
+                "qwen",
+                "deepseek",
+            ):
+                match = next((m for m in chat_models if prefix in m.lower()), None)
+                if match:
+                    return match
+            return chat_models[0]
+    except Exception as exc:
+        logger.warning("Groq model auto-detection failed (%s); using fallback.", exc)
+    return candidate or "llama-3.3-70b-versatile"
+
+
 def llm():
     global _llm
     if _llm is None:
-        if not settings.openai_api_key:
-            raise RuntimeError("OPENAI_API_KEY is missing")
-        _llm = ChatOpenAI(
-            model=settings.openai_model,
-            temperature=0,
-            api_key=settings.openai_api_key,
-        )
+        if settings.groq_api_key:
+            model_id = _resolve_groq_model(settings.groq_api_key, settings.groq_model)
+            logger.info("Using Groq LLM: %s", model_id)
+            _llm = ChatGroq(
+                model=model_id,
+                temperature=0,
+                api_key=settings.groq_api_key,
+                timeout=25,
+                max_retries=1,
+            )
+        elif settings.openai_api_key:
+            _llm = ChatOpenAI(
+                model=settings.openai_model,
+                temperature=0,
+                api_key=settings.openai_api_key,
+            )
+        else:
+            raise RuntimeError("Set GROQ_API_KEY or OPENAI_API_KEY in environment variables.")
     return _llm
 
 def web_search_tool():

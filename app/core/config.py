@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     app_name: str = "ResolvIQ - Enterprise IT Agentic Copilot"
     app_env: str = "development"
     openai_api_key: str = ""
+    groq_api_key: str = ""
+    groq_model: str = ""
     tavily_api_key: str = ""
     pinecone_api_key: str = ""
     pinecone_index_name: str = "resolviq-it-kb"
