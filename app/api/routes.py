@@ -52,11 +52,23 @@ def chat(payload: ChatRequest):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-def _run_ingest_job(job_id: str, file_name: str, chunks: list, namespace: str):
+def _run_ingest_job(job_id: str, file_path: Path, namespace: str):
     started = time.time()
     try:
         with _JOBS_LOCK:
             _INGEST_JOBS[job_id]["status"] = "running"
+            _INGEST_JOBS[job_id]["stage"] = f"Parsing & chunking {file_path.name}..."
+
+        docs = load_file(file_path)
+        chunks = chunk_documents(docs)
+
+        if not chunks:
+            raise ValueError("No readable text could be extracted from this file.")
+
+        est = max(5, round(len(chunks) * 0.35 + 5))
+        with _JOBS_LOCK:
+            _INGEST_JOBS[job_id]["total_chunks"] = len(chunks)
+            _INGEST_JOBS[job_id]["estimated_seconds"] = est
             _INGEST_JOBS[job_id]["stage"] = "Preparing Pinecone vector index..."
 
         ensure_index()
@@ -121,12 +133,11 @@ async def ingest(
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
     dest = upload_dir / Path(file.filename).name
-    dest.write_bytes(await file.read())
+    content = await file.read()
+    dest.write_bytes(content)
 
-    docs = load_file(dest)
-    chunks = chunk_documents(docs)
-
-    estimated_seconds = max(5, round(len(chunks) * 0.35 + 6))
+    # Estimate roughly from file size so /api/ingest returns in <50ms without blocking
+    estimated_seconds = max(8, min(60, round(len(content) / 40000) + 8))
     job_id = uuid.uuid4().hex[:12]
 
     with _JOBS_LOCK:
@@ -136,8 +147,8 @@ async def ingest(
             "namespace": target_namespace,
             "mode": "admin" if is_admin else "sandbox",
             "status": "queued",
-            "stage": "Queued for indexing...",
-            "total_chunks": len(chunks),
+            "stage": "Queued for parsing...",
+            "total_chunks": 0,
             "processed_chunks": 0,
             "ids_created": 0,
             "estimated_seconds": estimated_seconds,
@@ -148,17 +159,17 @@ async def ingest(
 
     threading.Thread(
         target=_run_ingest_job,
-        args=(job_id, dest.name, chunks, target_namespace),
+        args=(job_id, dest, target_namespace),
         daemon=True,
     ).start()
 
     return {
         "job_id": job_id,
-        "message": "Document queued for background indexing",
+        "message": "Document queued for background parsing and indexing",
         "file": dest.name,
         "namespace": target_namespace,
         "mode": "admin" if is_admin else "sandbox",
-        "chunks": len(chunks),
+        "chunks": 0,
         "estimated_seconds": estimated_seconds,
     }
 

@@ -356,7 +356,9 @@ uploadBtn.addEventListener('click', async () => {
     const estTotal = startData.estimated_seconds || 10;
 
     if (ingestProgressWrap) {
-      ingestStage.textContent = `Queued (${startData.chunks} chunks)...`;
+      ingestStage.textContent = startData.chunks > 0
+        ? `Queued (${startData.chunks} chunks)...`
+        : 'Queued for PDF/doc parsing...';
       ingestEta.textContent = `Est. ~${estTotal}s`;
       ingestBarFill.style.width = '20%';
     }
